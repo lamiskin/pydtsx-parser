@@ -40,9 +40,13 @@ jobs:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
-          # Cross-platform sanity check on the latest Python only.
+          # Cross-platform sanity checks on the oldest and latest Pythons.
+          - os: windows-latest
+            python-version: "3.11"
           - os: windows-latest
             python-version: "3.15"
+          - os: macos-latest
+            python-version: "3.11"
           - os: macos-latest
             python-version: "3.15"
     steps:
