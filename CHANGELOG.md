@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.9](https://github.com/lamiskin/pydtsx-parser/compare/v0.1.8...v0.1.9) (2026-12-10)
+
+
+### Dependencies
+
+* bump filelock from 4.2.1 to 4.3.0 ([b7f26e3](https://github.com/lamiskin/pydtsx-parser/commit/b7f26e395d2433e14d7fb9a4510e7bf9bd8a4702))
+* bump opentelemetry-api from 1.45.1 to 1.45.2 ([eddd99b](https://github.com/lamiskin/pydtsx-parser/commit/eddd99baa5831526c5e2022823e7bc9e383bbf94))
+
+
+### Documentation
+
+* align CONTRIBUTING approval note and add Python 3.15 support ([b10511d](https://github.com/lamiskin/pydtsx-parser/commit/b10511dbc159fc0bd5a13d6aaecaf7a6bde28488))
+* align CONTRIBUTING approval note and add Python 3.15 support ([81a62fe](https://github.com/lamiskin/pydtsx-parser/commit/81a62fe0088ba3ce12662209aff1c6e07b909107))
+
 ## [0.1.8](https://github.com/lamiskin/pydtsx-parser/compare/v0.1.7...v0.1.8) (2026-10-25)
 
 
