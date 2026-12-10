@@ -35,7 +35,7 @@ uv run ruff format              # format
 uv run mypy                     # type check
 ```
 
-All four must pass before a PR can merge; CI runs them on Python 3.11–3.14
+All four must pass before a PR can merge; CI runs them on Python 3.11–3.15
 across Linux, Windows, and macOS.
 
 ## Testing against your own packages
@@ -65,6 +65,13 @@ Do not bump versions or edit `CHANGELOG.md` by hand.
 [release-please](https://github.com/googleapis/release-please) watches `main`,
 maintains a release PR, and merging it tags a GitHub Release, which publishes to
 PyPI via Trusted Publishing.
+
+For a full release, GitHub Actions pauses at the `pypi` deployment environment
+for manual approval before publishing. A maintainer must review and approve the
+deployment in the Actions run; do not assume the release is published until
+that environment gate is approved and the publish job succeeds. No manual
+package upload is needed. Pre-releases publish to TestPyPI through the
+`testpypi` environment.
 
 ### Bootstrapping the first release (maintainers)
 
