@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import xml.etree.ElementTree as ET
 
-from pydtsx_parser.constants import NAMESPACES
+from pydtsx_parser.constants import MAX_XML_DEPTH, NAMESPACES
 from pydtsx_parser.errors import FileNotFoundError, MalformedXMLError
 
 
@@ -31,7 +31,8 @@ def parse_xml(file_path: str) -> ET.ElementTree[ET.Element[str]]:
 
     Raises:
         FileNotFoundError: If the file does not exist or is not readable.
-        MalformedXMLError: If the file contains malformed XML.
+        MalformedXMLError: If the file contains malformed XML or nests
+            elements deeper than MAX_XML_DEPTH levels.
     """
     if not file_path or not os.path.isfile(file_path):
         raise FileNotFoundError(file_path or "", "File not found or not readable")
@@ -41,6 +42,19 @@ def parse_xml(file_path: str) -> ET.ElementTree[ET.Element[str]]:
             target=ET.TreeBuilder(insert_comments=True, insert_pis=True)
         )
         tree = ET.parse(file_path, parser=parser)
+        # Reject excessively nested documents before any recursive
+        # extractor walks them (iterative walk; root is depth 1).
+        root = tree.getroot()
+        if root is not None:
+            stack: list[tuple[ET.Element, int]] = [(root, 1)]
+            while stack:
+                element, depth = stack.pop()
+                if depth > MAX_XML_DEPTH:
+                    raise MalformedXMLError(
+                        file_path,
+                        f"XML nesting depth exceeds {MAX_XML_DEPTH} levels",
+                    )
+                stack.extend((child, depth + 1) for child in element)
         return tree
     except ET.ParseError as e:
         raise MalformedXMLError(file_path, f"Malformed XML: {e}") from e

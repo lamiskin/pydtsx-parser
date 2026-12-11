@@ -119,6 +119,34 @@ class TestMainDispatchErrors:
         assert captured.out == ""
         assert "Error:" in captured.err
 
+    def test_excessive_depth_returns_parse_error(self, tmp_path, capsys):
+        """Depth-limit failures surface via SSISParseError, not generic."""
+        parts = [
+            '<?xml version="1.0"?>'
+            '<DTS:Executable xmlns:DTS="www.microsoft.com/SqlServer/Dts" '
+            'DTS:ObjectName="Pkg" DTS:CreationName="Microsoft.Package">'
+            "<DTS:Executables>"
+        ]
+        for i in range(128):
+            parts.append(
+                f'<DTS:Executable DTS:ObjectName="c{i}" '
+                'DTS:CreationName="Microsoft.Sequence" DTS:refId="c{i}">'
+                "<DTS:Executables>"
+            )
+        parts.append("</DTS:Executables></DTS:Executable>" * 128)
+        parts.append("</DTS:Executables></DTS:Executable>")
+        deep_file = tmp_path / "deep.dtsx"
+        deep_file.write_text("".join(parts), encoding="utf-8")
+
+        exit_code = main([str(deep_file)])
+
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "Error:" in captured.err
+        assert "nesting depth exceeds" in captured.err
+        assert "Unexpected error" not in captured.err
+
     def test_unexpected_exception_returns_error(self, tmp_path, capsys):
         dtsx_file = tmp_path / "Package.dtsx"
         dtsx_file.write_text(MINIMAL_DTSX, encoding="utf-8")
