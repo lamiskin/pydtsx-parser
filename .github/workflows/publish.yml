@@ -41,6 +41,16 @@ jobs:
           enable-cache: true
       - name: Build distributions
         run: uv build
+      - name: Check artifact version matches tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          wheel=$(ls dist/*.whl)
+          built=$(basename "$wheel" | sed -E 's/^.*-([0-9][^-]*)-py.*$/\1/')
+          if [ "$built" != "$tag" ]; then
+            echo "Built wheel version $built != tag version $tag" >&2
+            exit 1
+          fi
+          echo "Artifact version $built matches tag $tag"
       - name: Validate distribution metadata
         run: uvx twine check --strict dist/*
       - name: Smoke-test the built wheel
