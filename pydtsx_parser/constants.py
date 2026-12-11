@@ -33,6 +33,11 @@ DATA_TYPE_MAP = {
     "139": "numericWithPrecision",
 }
 
+# Maximum XML element nesting depth accepted by the parser (root = level 1).
+# Real SSIS packages nest ~13 levels; 256 leaves generous headroom while
+# keeping recursive extractors far from Python's recursion limit.
+MAX_XML_DEPTH = 256
+
 # XML namespace URIs used in SSIS files
 NAMESPACES = {
     "DTS": "www.microsoft.com/SqlServer/Dts",

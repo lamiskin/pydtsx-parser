@@ -234,3 +234,58 @@ class TestStripNamespace:
     def test_arbitrary_namespace(self):
         tag = "{http://some.other.namespace}Element"
         assert strip_namespace(tag) == "Element"
+
+
+def _nested_ssis_xml(containers: int, leaf: bool = False) -> str:
+    """SSIS-shaped XML nesting *containers* sequence containers deep.
+
+    Depth: root Executable = 1, its Executables = 2, each container adds an
+    Executable and an Executables level (+2), and the optional leaf Property
+    adds one more. So 127 containers (no leaf) bottom out at exactly depth
+    256; adding the leaf (or a 128th container) reaches 257.
+    """
+    parts = [
+        '<?xml version="1.0"?>'
+        '<DTS:Executable xmlns:DTS="www.microsoft.com/SqlServer/Dts" '
+        'DTS:ObjectName="Pkg" DTS:CreationName="Microsoft.Package">'
+        "<DTS:Executables>"
+    ]
+    for i in range(containers):
+        parts.append(
+            f'<DTS:Executable DTS:ObjectName="c{i}" '
+            'DTS:CreationName="Microsoft.Sequence" DTS:refId="c{i}">'
+            "<DTS:Executables>"
+        )
+    if leaf:
+        parts.append('<DTS:Property DTS:Name="Leaf">v</DTS:Property>')
+    parts.append("</DTS:Executables></DTS:Executable>" * containers)
+    parts.append("</DTS:Executables></DTS:Executable>")
+    return "".join(parts)
+
+
+class TestParseXmlDepthLimit:
+    """Nesting beyond MAX_XML_DEPTH (256) is rejected at parse time."""
+
+    def test_ssis_doc_at_exactly_256_levels_passes_dispatch(self, tmp_path):
+        from pydtsx_parser.dispatcher import dispatch
+
+        path = tmp_path / "deep256.dtsx"
+        path.write_text(_nested_ssis_xml(127), encoding="utf-8")
+        result = dispatch(str(path))
+        assert result["file_type"] == "dtsx_package"
+
+    def test_ssis_doc_at_257_levels_raises_malformed(self, tmp_path):
+        path = tmp_path / "deep257.dtsx"
+        path.write_text(_nested_ssis_xml(128), encoding="utf-8")
+        with pytest.raises(MalformedXMLError, match="nesting depth exceeds 256"):
+            parse_xml(str(path))
+
+    def test_generic_nesting_boundary(self, tmp_path):
+        ok = tmp_path / "ok.xml"
+        ok.write_text("<a>" * 256 + "x" + "</a>" * 256, encoding="utf-8")
+        assert parse_xml(str(ok)).getroot() is not None
+
+        too_deep = tmp_path / "deep.xml"
+        too_deep.write_text("<a>" * 257 + "x" + "</a>" * 257, encoding="utf-8")
+        with pytest.raises(MalformedXMLError, match="nesting depth exceeds 256"):
+            parse_xml(str(too_deep))
