@@ -274,7 +274,9 @@ def get_sql_code(file_path: str, task_name: str | None = None) -> str:
                             }
                         )
 
-        sql_output, _ = redact({"sql_statements": sql_results, "count": len(sql_results)})
+        sql_output, _ = redact(
+            {"sql_statements": sql_results, "count": len(sql_results)}
+        )
         return json.dumps(
             sql_output,
             indent=2,

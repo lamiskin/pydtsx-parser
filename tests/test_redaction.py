@@ -457,7 +457,7 @@ class TestRedactionHardening:
 
         from pydtsx_parser.parsers.conmgr import parse_conmgr
 
-        xml = '''<?xml version="1.0"?>
+        xml = """<?xml version="1.0"?>
 <DTS:ConnectionManager xmlns:DTS="www.microsoft.com/SqlServer/Dts"
   DTS:ObjectName="DB" DTS:DTSID="{EAC9A200-C5EF-45C7-A77B-4840F05C329A}"
   DTS:CreationName="ORACLE">
@@ -467,7 +467,7 @@ class TestRedactionHardening:
       <OraPassword Sensitive="1">encrypted_pwd</OraPassword>
     </DTS:ConnectionManager>
   </DTS:ObjectData>
-</DTS:ConnectionManager>'''
+</DTS:ConnectionManager>"""
         fd, path = tempfile.mkstemp(suffix=".conmgr")
         try:
             os.write(fd, xml.encode("utf-8"))
