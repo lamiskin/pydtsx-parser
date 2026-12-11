@@ -145,7 +145,8 @@ class TestParseConmgrOracle:
         result = parse_conmgr(oracle_conmgr_path)
         props = result["connection_manager"]["properties"]
         assert props["password"]["sensitive"] is True
-        assert props["password"]["value"] == "encrypted_pwd"
+        # Parser-layer redaction: credential values never leave plaintext.
+        assert props["password"]["value"] == "[SENSITIVE - REDACTED]"
 
     def test_completeness_summary_present(self, oracle_conmgr_path):
         result = parse_conmgr(oracle_conmgr_path)

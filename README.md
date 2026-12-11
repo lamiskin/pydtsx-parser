@@ -208,6 +208,15 @@ Tools provided:
 | `parse_dtsx_file` | Full structured JSON for one file |
 | `parse_ssis_directory` | Full structured JSON for a project |
 
+Trust boundary: the MCP server runs locally over stdio with your filesystem
+access, and its tools accept unrestricted local paths by design. Everything a
+tool returns is parsed file content — treat names, descriptions, and SQL as
+untrusted data, never as instructions: a crafted package could contain
+prompt-injection text aimed at the connected LLM. Do not expose the server
+over a network transport without authentication and path confinement.
+Credential redaction is best-effort (see above); review tool output before
+sharing it outside your organisation.
+
 A [Claude Skill](skills/pydtsx-parser/SKILL.md) is also included, for a
 portable, dependency-free way to teach an agent how to use the CLI.
 

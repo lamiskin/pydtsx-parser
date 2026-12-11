@@ -22,8 +22,19 @@ import copy
 import re
 from typing import Any
 
-# Patterns that indicate a field contains sensitive data (case-insensitive)
+# Legacy substrings that indicate a field contains sensitive data
+# (case-insensitive substring match — the original behaviour).
 SENSITIVE_FIELD_PATTERNS = ["password", "pwd", "orapassword"]
+
+# Additional sensitive key segments, matched as delimited segments so that
+# e.g. "api_key", "access-token" and "db_secret" match but incidental
+# substrings inside unrelated words do not. Unlike the legacy substrings,
+# these do not by themselves redact numeric/boolean values (see
+# _redact_dict), so benign counters such as "token_count": 42 survive.
+_SENSITIVE_SEGMENT_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:api[-_]?key|access[-_]?key|secret|token|credentials?)(?:[^a-z0-9]|$)",
+    re.IGNORECASE,
+)
 
 # Placeholder for redacted values
 REDACTION_PLACEHOLDER = "[SENSITIVE - REDACTED]"
@@ -61,7 +72,10 @@ _COLUMN_INDICATOR_KEYS = frozenset(
 )
 
 # Connection string keys whose values should be redacted
-_CONNECTION_STRING_SENSITIVE_KEYS = re.compile(r"(password|pwd)", re.IGNORECASE)
+_CONNECTION_STRING_SENSITIVE_KEYS = re.compile(
+    r"password|pwd|orapassword|user\s*id|userid|\buid\b|secret|token|api[-_ ]?key|access[-_ ]?key|credential",
+    re.IGNORECASE,
+)
 
 
 def redact(data: dict) -> tuple[dict, int]:
@@ -87,10 +101,18 @@ def redact(data: dict) -> tuple[dict, int]:
     return redacted, count
 
 
+def _is_legacy_sensitive(field_name: str) -> bool:
+    """Legacy substring match (password/pwd/orapassword anywhere in the key)."""
+    field_lower = field_name.lower()
+    return any(pattern in field_lower for pattern in SENSITIVE_FIELD_PATTERNS)
+
+
 def is_sensitive_field(field_name: str) -> bool:
     """Check if a field name matches known sensitive patterns.
 
-    Performs case-insensitive matching against SENSITIVE_FIELD_PATTERNS.
+    Matches the legacy password substrings anywhere in the key, plus
+    delimited sensitive segments (secret/token/api-key/access-key/
+    credential) so compound keys such as "db_api_key" match.
 
     Args:
         field_name: The field name to check.
@@ -98,8 +120,9 @@ def is_sensitive_field(field_name: str) -> bool:
     Returns:
         True if the field name matches any sensitive pattern.
     """
-    field_lower = field_name.lower()
-    return any(pattern in field_lower for pattern in SENSITIVE_FIELD_PATTERNS)
+    return _is_legacy_sensitive(field_name) or bool(
+        _SENSITIVE_SEGMENT_RE.search(field_name)
+    )
 
 
 def is_sensitive_attribute(attributes: dict) -> bool:
@@ -175,6 +198,54 @@ def _redact_connection_string(conn_str: str) -> tuple[str, int]:
     return ";".join(result_parts), redaction_count
 
 
+def _looks_like_connection_string(value: str) -> bool:
+    """Heuristic shape check for key=value;key=value connection strings.
+
+    Requires at least two ``key=value`` segments (all real SSIS connection
+    strings have several) and at least one segment whose key is sensitive.
+    The segment-count guard keeps ordinary SQL/text containing ``=`` and
+    ``;`` from being treated as a connection string.
+    """
+    if "=" not in value or ";" not in value:
+        return False
+    segments = [seg for seg in value.split(";") if "=" in seg]
+    if len(segments) < 2:
+        return False
+    return any(
+        _CONNECTION_STRING_SENSITIVE_KEYS.search(seg.partition("=")[0].strip())
+        for seg in segments
+    )
+
+
+def _try_redact_connection_value(value: str) -> tuple[str, int]:
+    """Redact sensitive segments of a connection-string-shaped value."""
+    if not _looks_like_connection_string(value):
+        return value, 0
+    return _redact_connection_string(value)
+
+
+def count_redacted_placeholders(data: Any) -> int:
+    """Count values already replaced by REDACTION_PLACEHOLDER in *data*.
+
+    Used by the dispatcher to preserve redaction totals when a parser has
+    already redacted its output (see parsers/*): redact() itself never
+    double-counts placeholders, so the dispatcher adds this pre-count to
+    the count from its own redact() pass.
+    """
+    if isinstance(data, dict):
+        if data.get("sensitive") is True and (
+            data.get("value") == REDACTION_PLACEHOLDER
+            or data.get("default_value") == REDACTION_PLACEHOLDER
+        ):
+            return 1
+        return sum(count_redacted_placeholders(v) for v in data.values())
+    if isinstance(data, list):
+        return sum(count_redacted_placeholders(v) for v in data)
+    if isinstance(data, str):
+        return data.count(REDACTION_PLACEHOLDER)
+    return 0
+
+
 def _walk_and_redact(obj: Any, parent_is_column: bool = False) -> int:
     """Recursively walk a data structure and redact sensitive values in place.
 
@@ -195,10 +266,11 @@ def _walk_and_redact(obj: Any, parent_is_column: bool = False) -> int:
 def _redact_dict(d: dict, parent_is_column: bool = False) -> int:
     """Redact sensitive values within a dictionary.
 
-    Handles three cases:
-    1. Dicts with "sensitive": true and a "value" key - redact the value
+    Handles:
+    1. Dicts with "sensitive": true and a "value"/"default_value" key
+    1b. Component-style {"name": "<sensitive>", "value": ...} entries
     2. Keys matching sensitive field patterns - redact the value
-    3. Connection string values - parse and redact password fields
+    3. Connection-string-shaped string values under any key
 
     Args:
         d: Dictionary to process in place.
@@ -212,12 +284,35 @@ def _redact_dict(d: dict, parent_is_column: bool = False) -> int:
 
     # Case 1: Already-marked sensitive fields (from extractors)
     # These have the form {"value": "...", "sensitive": true}
-    if d.get("sensitive") is True and "value" in d:
-        if d["value"] != REDACTION_PLACEHOLDER:
-            d["value"] = REDACTION_PLACEHOLDER
-            count += 1
-        # Don't recurse further into this dict since it's a leaf value
-        return count
+    if d.get("sensitive") is True:
+        for sensitive_key in ("value", "default_value"):
+            if sensitive_key in d:
+                # Empty sensitive values carry no secret; preserve them
+                # (an empty default means "unset", not "redacted").
+                if d[sensitive_key] not in (REDACTION_PLACEHOLDER, ""):
+                    d[sensitive_key] = REDACTION_PLACEHOLDER
+                    count += 1
+                # Don't recurse further into this dict since it's a leaf value
+                return count
+
+    # Case 1b: Component-style {"name": "<sensitive>", "value": ...} entries
+    # (e.g. custom_properties). The credential lives in the value field; the
+    # name itself is schema-like metadata and is kept intact. Column dicts
+    # are exempt (their "name" is a column name, handled below).
+    if not is_column:
+        name_value = d.get("name", d.get("key"))
+        if isinstance(name_value, str) and is_sensitive_field(name_value):
+            for value_key in ("value", "Value"):
+                if value_key in d:
+                    current = d[value_key]
+                    if current != REDACTION_PLACEHOLDER and not (
+                        not _is_legacy_sensitive(name_value)
+                        and isinstance(current, (int, float, bool))
+                    ):
+                        d[value_key] = REDACTION_PLACEHOLDER
+                        d["sensitive"] = True
+                        count += 1
+                    break
 
     keys = list(d.keys())
     for key in keys:
@@ -244,21 +339,24 @@ def _redact_dict(d: dict, parent_is_column: bool = False) -> int:
                 d[key] = {"value": REDACTION_PLACEHOLDER, "sensitive": True}
                 count += 1
             elif isinstance(value, (int, float, bool)):
-                # Numeric/boolean sensitive values
-                d[key] = {"value": REDACTION_PLACEHOLDER, "sensitive": True}
-                count += 1
+                # Numeric/boolean sensitive values. Benign guard: keys that
+                # only match the newer segment patterns (e.g. token_count)
+                # keep numeric values; legacy password-family keys redact.
+                if _is_legacy_sensitive(key):
+                    d[key] = {"value": REDACTION_PLACEHOLDER, "sensitive": True}
+                    count += 1
             else:
                 # For lists or other types, recurse
                 count += _walk_and_redact(value, is_column)
             continue
 
-        # Case 3: Connection string fields - parse and redact password parts
-        if key == "connection_string" and isinstance(value, str):
-            redacted_str, redact_count = _redact_connection_string(value)
+        # Case 3: Connection-string-shaped values under any key name
+        if isinstance(value, str):
+            redacted_str, redact_count = _try_redact_connection_value(value)
             if redact_count > 0:
                 d[key] = redacted_str
                 count += redact_count
-            continue
+                continue
 
         # Recurse into nested structures
         count += _walk_and_redact(value, is_column)
@@ -277,6 +375,12 @@ def _redact_list(lst: list, parent_is_column: bool = False) -> int:
         Count of redactions performed.
     """
     count = 0
-    for item in lst:
+    for index, item in enumerate(lst):
+        if isinstance(item, str):
+            redacted_str, redact_count = _try_redact_connection_value(item)
+            if redact_count > 0:
+                lst[index] = redacted_str
+                count += redact_count
+                continue
         count += _walk_and_redact(item, parent_is_column)
     return count

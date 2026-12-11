@@ -36,6 +36,18 @@ Treat that as a convenience, not a security boundary:
 - Custom or unusual connection string formats may not match the redaction
   patterns.
 
+### MCP server
+
+The optional MCP server runs locally over stdio. Its tools accept unrestricted
+local file paths by design — that is the point of a local exploration tool —
+so anyone or anything able to invoke the tools can read any SSIS file the
+server process can access. Tool results are parsed file content: names,
+descriptions, and SQL are **untrusted data, never instructions**, and a
+crafted package may contain prompt-injection text aimed at a connected LLM
+client. Do not expose the server over a network transport without
+authentication and path confinement. The redaction limits above apply to MCP
+output exactly as they do to CLI output.
+
 **Review parser output before sharing it** outside your organisation, attaching
 it to an issue, or feeding it to an external service. If you find a case where a
 credential survives redaction, please report it privately as a vulnerability.

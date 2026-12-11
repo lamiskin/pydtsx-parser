@@ -166,8 +166,9 @@ class TestRedact:
         assert "secret123" not in conn_str
         assert REDACTION_PLACEHOLDER in conn_str
         assert "Data Source=myserver" in conn_str
-        assert "User ID=admin" in conn_str
-        assert count == 1
+        assert f"User ID={REDACTION_PLACEHOLDER}" in conn_str
+        # Password and User ID segments are both redacted.
+        assert count == 2
 
     def test_redact_connection_string_with_pwd(self):
         """Connection strings containing pwd= should be redacted."""
@@ -373,3 +374,108 @@ class TestRedact:
         result, count = redact(data)
         assert result["derived_columns"][0]["column_name"] == "PASSWORD_HASH"
         assert count == 0
+
+
+class TestRedactionHardening:
+    """Regression tests for the security-review redaction gaps.
+
+    Covers the shapes that previously survived redact(): api-key/secret/
+    token/credential field names, connection strings hiding under
+    non-standard keys, component custom_properties entries, and sensitive
+    project parameters. Benign neighbours must survive untouched.
+    """
+
+    def test_new_sensitive_field_names_match(self):
+        assert is_sensitive_field("ApiKey") is True
+        assert is_sensitive_field("api_key") is True
+        assert is_sensitive_field("access-token") is True
+        assert is_sensitive_field("db_secret") is True
+        assert is_sensitive_field("credentials") is True
+        assert is_sensitive_field("username") is False
+        assert is_sensitive_field("server_name") is False
+
+    def test_apikey_secret_token_fields_redacted(self):
+        data = {
+            "ApiKey": "key-material",
+            "secret": "shh",
+            "token": "tok",
+            "access_key": "ak",
+            "credentials": "creds",
+        }
+        result, count = redact(data)
+        for key in data:
+            assert result[key] == {"value": REDACTION_PLACEHOLDER, "sensitive": True}
+        assert count == 5
+
+    def test_benign_numeric_token_count_survives(self):
+        data = {"token_count": 42, "server_name": "db.example.com"}
+        result, count = redact(data)
+        assert result == data
+        assert count == 0
+
+    def test_alt_key_connection_string_redacted(self):
+        data = {"CustomConn": "Server=db.example.com;Password=Sup3r;User ID=svc;"}
+        result, count = redact(data)
+        assert "Sup3r" not in result["CustomConn"]
+        assert f"Password={REDACTION_PLACEHOLDER}" in result["CustomConn"]
+        assert f"User ID={REDACTION_PLACEHOLDER}" in result["CustomConn"]
+        assert "Server=db.example.com" in result["CustomConn"]
+        assert count == 2
+
+    def test_component_custom_property_password_redacted(self):
+        data = {"custom_properties": [{"name": "Password", "value": "Sup3r"}]}
+        result, count = redact(data)
+        entry = result["custom_properties"][0]
+        assert entry["name"] == "Password"
+        assert entry["value"] == REDACTION_PLACEHOLDER
+        assert entry["sensitive"] is True
+        assert count == 1
+
+    def test_component_custom_property_benign_survives(self):
+        data = {"custom_properties": [{"name": "ServerName", "value": "db1"}]}
+        result, count = redact(data)
+        assert result == data
+        assert count == 0
+
+    def test_sensitive_param_default_value_redacted(self):
+        data = {"name": "ConnString", "default_value": "Sup3r", "sensitive": True}
+        result, count = redact(data)
+        assert result["default_value"] == REDACTION_PLACEHOLDER
+        assert count == 1
+
+    def test_sql_like_string_survives(self):
+        data = {"sql": "SELECT * FROM t WHERE a=1; SELECT 2"}
+        result, count = redact(data)
+        assert result == data
+        assert count == 0
+
+    def test_direct_parser_redacts_sensitive_conmgr(self):
+        """parse_conmgr() called directly must not return plaintext secrets."""
+        import json
+        import os
+        import tempfile
+
+        from pydtsx_parser.parsers.conmgr import parse_conmgr
+
+        xml = """<?xml version="1.0"?>
+<DTS:ConnectionManager xmlns:DTS="www.microsoft.com/SqlServer/Dts"
+  DTS:ObjectName="DB" DTS:DTSID="{EAC9A200-C5EF-45C7-A77B-4840F05C329A}"
+  DTS:CreationName="ORACLE">
+  <DTS:ObjectData>
+    <DTS:ConnectionManager>
+      <OraConnectionString>SERVER=myserver:1521/mydb;USERNAME=user1;</OraConnectionString>
+      <OraPassword Sensitive="1">encrypted_pwd</OraPassword>
+    </DTS:ConnectionManager>
+  </DTS:ObjectData>
+</DTS:ConnectionManager>"""
+        fd, path = tempfile.mkstemp(suffix=".conmgr")
+        try:
+            os.write(fd, xml.encode("utf-8"))
+        finally:
+            os.close(fd)
+        try:
+            dumped = json.dumps(parse_conmgr(path))
+        finally:
+            os.unlink(path)
+        assert "encrypted_pwd" not in dumped
+        assert REDACTION_PLACEHOLDER in dumped
