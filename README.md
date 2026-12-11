@@ -228,20 +228,28 @@ uv run ruff format --check
 uv run mypy
 ```
 
-The test suite is fully synthetic — every input is constructed in-memory or
-written to a temp directory. No SSIS packages are bundled with this repository.
-Integration tests look for an optional local `examples/` directory and skip
-cleanly when it is absent, so you can point them at your own packages without
-ever committing them.
+The bulk of the test suite is synthetic — most inputs are constructed in-memory
+or written to a temp directory. It also includes sanitised real-world fixtures:
+genuine SSIS packages from public MIT-licensed repositories, tracked under
+`tests/fixtures/real_world/` with every embedded identifier rewritten before
+committing, and guard tests (`tests/scrubbed_guard.py`) that hash and pattern-
+check the fixtures so unscrubbed values cannot return. See
+[`tests/fixtures/real_world/README.md`](tests/fixtures/real_world/README.md) for
+provenance and the substitution table. Integration tests look for an optional
+local `examples/` directory and skip cleanly when it is absent, so you can point
+them at your own packages without ever committing them.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
 
 ## Acknowledgements
 
 This project was developed with AI assistance and validated against real-world
-SSIS projects. **None of that data, its identifiers, or its history is included
-in this repository** — no packages, no extracts, no connection details. The
-tests run entirely on synthetic fixtures.
+SSIS projects. The sanitised public sample packages tracked under
+`tests/fixtures/real_world/` (MIT-licensed upstream, with embedded identifiers
+rewritten before committing) are the only real-world data included in this
+repository — **no private packages, extracts, or connection details from
+development or validation work are included**. The remaining tests run on
+synthetic fixtures.
 
 ## License
 
