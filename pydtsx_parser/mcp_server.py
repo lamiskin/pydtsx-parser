@@ -173,7 +173,8 @@ def get_package_summary(file_path: str) -> str:
         # Completeness
         summary["completeness"] = parsed.get("completeness_summary", {})
 
-        return json.dumps(summary, indent=2, ensure_ascii=False)
+        redacted_summary, _ = redact(summary)
+        return json.dumps(redacted_summary, indent=2, ensure_ascii=False)
 
     except Exception as e:
         return json.dumps({"error": True, "message": str(e)}, indent=2)
@@ -267,8 +268,9 @@ def get_sql_code(file_path: str, task_name: str | None = None) -> str:
                             }
                         )
 
+        sql_output, _ = redact({"sql_statements": sql_results, "count": len(sql_results)})
         return json.dumps(
-            {"sql_statements": sql_results, "count": len(sql_results)},
+            sql_output,
             indent=2,
             ensure_ascii=False,
         )
@@ -386,11 +388,14 @@ def get_data_lineage(file_path: str, task_name: str | None = None) -> str:
                 }
             )
 
-        return json.dumps(
+        lineage_output, _ = redact(
             {
                 "control_flow_edges": control_flow,
                 "data_flow_lineage": data_flow_lineage,
-            },
+            }
+        )
+        return json.dumps(
+            lineage_output,
             indent=2,
             ensure_ascii=False,
         )

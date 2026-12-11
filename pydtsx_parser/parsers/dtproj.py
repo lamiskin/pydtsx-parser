@@ -12,6 +12,7 @@ Returns an error dict on malformed XML or missing required elements
 import xml.etree.ElementTree as ET
 
 from pydtsx_parser.constants import NAMESPACES
+from pydtsx_parser.redaction import redact
 from pydtsx_parser.xml_utils import (
     count_elements_and_attributes,
     get_root,
@@ -97,7 +98,7 @@ def parse_dtproj(file_path: str) -> dict:
         "skipped_items": skipped_items,
     }
 
-    return {
+    content = {
         "success": True,
         "deployment_model": deployment_model,
         "product_version": product_version,
@@ -108,6 +109,8 @@ def parse_dtproj(file_path: str) -> dict:
         "package_info": package_info,
         "completeness_summary": completeness_summary,
     }
+    redacted_content, _ = redact(content)
+    return redacted_content
 
 
 def _get_required_element_text(root: ET.Element, tag_name: str) -> str | None:

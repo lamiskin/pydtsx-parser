@@ -9,6 +9,7 @@ Handles empty parameters (returns empty list) and malformed XML (returns error).
 import xml.etree.ElementTree as ET
 
 from pydtsx_parser.constants import NAMESPACES
+from pydtsx_parser.redaction import redact
 from pydtsx_parser.xml_utils import get_root, parse_xml
 
 # SSIS namespace URI
@@ -46,9 +47,11 @@ def parse_params(file_path: str) -> dict:
     # Step 2: Find all SSIS:Parameter child elements
     parameters = _extract_parameters(root)
 
-    return {
+    content = {
         "parameters": parameters,
     }
+    redacted_content, _ = redact(content)
+    return redacted_content
 
 
 def _extract_parameters(root: ET.Element) -> list[dict]:

@@ -368,7 +368,12 @@ class TestPropertySensitiveDataRedactionCompleteness:
             if "=" in part:
                 key, _, value = part.partition("=")
                 key_lower = key.strip().lower()
-                if "password" in key_lower or "pwd" in key_lower:
+                normalized = key_lower.replace(" ", "")
+                if (
+                    "password" in key_lower
+                    or "pwd" in key_lower
+                    or normalized in {"userid", "uid"}
+                ):
                     assert value == REDACTION_PLACEHOLDER, (
                         f"Connection string key '{key}' not redacted: {value}"
                     )

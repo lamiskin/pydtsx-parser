@@ -21,7 +21,7 @@ from pydtsx_parser.parsers.conmgr import parse_conmgr
 from pydtsx_parser.parsers.dtproj import parse_dtproj
 from pydtsx_parser.parsers.dtsx import parse_dtsx
 from pydtsx_parser.parsers.params import parse_params
-from pydtsx_parser.redaction import redact
+from pydtsx_parser.redaction import count_redacted_placeholders, redact
 
 # Supported file extensions for SSIS parsing
 SUPPORTED_EXTENSIONS = {".dtsx", ".dtproj", ".conmgr", ".params"}
@@ -152,8 +152,11 @@ def _dispatch_file(file_path: str) -> dict:
     # Call the appropriate parser
     content = parser(file_path)
 
-    # Apply redaction
+    # Apply redaction. Parsers already redact their output, so include any
+    # placeholders they produced in the total (redact() never double-counts).
+    pre_redacted = count_redacted_placeholders(content)
     redacted_content, redaction_count = redact(content)
+    redaction_count += pre_redacted
 
     # Wrap in output envelope
     envelope = build_envelope(
@@ -218,8 +221,10 @@ def _dispatch_directory(dir_path: str) -> dict:
                 )
                 continue
 
-            # Apply redaction to content
+            # Apply redaction to content (parsers pre-redact; see above)
+            pre_redacted = count_redacted_placeholders(content)
             redacted_content, redaction_count = redact(content)
+            redaction_count += pre_redacted
 
             entry = {
                 "file_path": file_path,

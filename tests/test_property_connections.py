@@ -716,7 +716,16 @@ class TestPropertyStandaloneInlineEquivalence:
         assert standalone_cm["object_name"] == inline_cm["object_name"]
         assert standalone_cm["dts_id"] == inline_cm["dts_id"]
         assert standalone_cm["creation_name"] == inline_cm["creation_name"]
-        assert standalone_cm["properties"] == inline_cm["properties"]
+        # Standalone parse redacts at the parser layer; the inline extractor
+        # returns the sensitive-marked plaintext. Normalize that one
+        # credential-shaped value before comparing equivalence.
+        inline_props = dict(inline_cm["properties"])
+        if isinstance(inline_props.get("password"), dict):
+            inline_props["password"] = {
+                **inline_props["password"],
+                "value": "[SENSITIVE - REDACTED]",
+            }
+        assert standalone_cm["properties"] == inline_props
 
     @given(
         object_name=object_name_st,

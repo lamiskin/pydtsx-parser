@@ -11,6 +11,7 @@ extract_single_connection_manager() function.
 """
 
 from pydtsx_parser.extractors.connections import extract_single_connection_manager
+from pydtsx_parser.redaction import redact
 from pydtsx_parser.xml_utils import (
     count_elements_and_attributes,
     get_root,
@@ -61,7 +62,9 @@ def parse_conmgr(file_path: str) -> dict:
         "skipped_items": skipped_items,
     }
 
-    return {
+    content = {
         "connection_manager": connection_manager,
         "completeness_summary": completeness_summary,
     }
+    redacted_content, _ = redact(content)
+    return redacted_content

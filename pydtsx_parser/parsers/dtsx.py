@@ -13,6 +13,7 @@ from pydtsx_parser.constants import NAMESPACES
 from pydtsx_parser.extractors.connections import extract_connection_managers
 from pydtsx_parser.extractors.executables import extract_executables
 from pydtsx_parser.extractors.variables import extract_variables
+from pydtsx_parser.redaction import redact
 from pydtsx_parser.xml_utils import (
     count_elements_and_attributes,
     get_all_attributes,
@@ -94,7 +95,7 @@ def parse_dtsx(file_path: str) -> dict:
         "skipped_items": skipped_items,
     }
 
-    return {
+    content = {
         "package_attributes": package_attributes,
         "properties": properties,
         "variables": variables,
@@ -102,6 +103,8 @@ def parse_dtsx(file_path: str) -> dict:
         "executables": executables,
         "completeness_summary": completeness_summary,
     }
+    redacted_content, _ = redact(content)
+    return redacted_content
 
 
 def _extract_package_attributes(root: ET.Element) -> dict:
