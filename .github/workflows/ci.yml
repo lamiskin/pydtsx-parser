@@ -26,6 +26,8 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --all-extras
+      - name: Check uv.lock is in sync
+        run: uv lock --check
       - name: ruff check
         run: uv run ruff check --output-format=github
       - name: ruff format --check

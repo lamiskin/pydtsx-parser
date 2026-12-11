@@ -5,14 +5,7 @@
       "release-type": "python",
       "package-name": "pydtsx-parser",
       "changelog-path": "CHANGELOG.md",
-      "include-component-in-tag": false,
-      "extra-files": [
-        {
-          "type": "toml",
-          "path": "uv.lock",
-          "jsonpath": "$.package[?(@.name == 'pydtsx-parser')].version"
-        }
-      ]
+      "include-component-in-tag": false
     }
   }
 }
