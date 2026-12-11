@@ -498,3 +498,12 @@ class TestMain:
         with patch.object(mcp_server.mcp, "run") as mock_run:
             mcp_server.main()
         mock_run.assert_called_once_with()
+
+
+def test_server_instructions_warn_untrusted_content():
+    """Server instructions must state the untrusted-data contract."""
+    instructions = mcp_server.mcp.instructions or ""
+    assert "untrusted DATA" in instructions
+    assert "never as instructions" in instructions
+    assert "prompt-injection" in instructions
+    assert "stdio" in instructions
