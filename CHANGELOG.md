@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.10](https://github.com/lamiskin/pydtsx-parser/compare/v0.1.9...v0.1.10) (2026-12-11)
+
+
+### Bug Fixes
+
+* close credential redaction gaps from security review ([4168edf](https://github.com/lamiskin/pydtsx-parser/commit/4168edf69626e65cfe9f8aaad86eb641ea0aa7cb))
+* close credential redaction gaps; warn MCP output is untrusted ([9374e9e](https://github.com/lamiskin/pydtsx-parser/commit/9374e9e31f821a9650a6615725f7ccf8ebda34af))
+* reject XML nested beyond 256 levels ([cd8fbde](https://github.com/lamiskin/pydtsx-parser/commit/cd8fbdec5d464b7ff64f6120580ab1f7fc2d75f9))
+* reject XML nested beyond 256 levels ([f102c82](https://github.com/lamiskin/pydtsx-parser/commit/f102c82e4d604401c7cfb229ffb23f6cedc9b03f))
+
+
+### Documentation
+
+* correct README fixture description ([506e693](https://github.com/lamiskin/pydtsx-parser/commit/506e6935fb33328ccb0d35c9b34b57d39bfb5816))
+* correct README fixture description ([6e1b71c](https://github.com/lamiskin/pydtsx-parser/commit/6e1b71c077f2bd472aa07c75d4c0aa04527cd804))
+* warn that MCP tool output is untrusted data ([e904e75](https://github.com/lamiskin/pydtsx-parser/commit/e904e759fb6ec1d1e4f380dc67a6716004be8c5a))
+
 ## [0.1.9](https://github.com/lamiskin/pydtsx-parser/compare/v0.1.8...v0.1.9) (2026-12-10)
 
 
