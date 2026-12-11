@@ -20,6 +20,7 @@ from pydtsx_parser.extractors.connections import (
     extract_single_connection_manager,
 )
 from pydtsx_parser.parsers.conmgr import parse_conmgr
+from pydtsx_parser.redaction import redact
 
 # DTS namespace used in SSIS files
 DTS_NS = "www.microsoft.com/SqlServer/Dts"
@@ -647,7 +648,10 @@ class TestPropertyStandaloneInlineEquivalence:
         assert standalone_cm["object_name"] == inline_cm["object_name"]
         assert standalone_cm["dts_id"] == inline_cm["dts_id"]
         assert standalone_cm["creation_name"] == inline_cm["creation_name"]
-        assert standalone_cm["properties"] == inline_cm["properties"]
+        # Standalone parse redacts at the parser layer; normalize the inline
+        # extractor output the same way before comparing equivalence.
+        inline_props, _redact_count = redact({"properties": inline_cm["properties"]})
+        assert standalone_cm["properties"] == inline_props["properties"]
 
     @given(
         object_name=object_name_st,
@@ -763,7 +767,10 @@ class TestPropertyStandaloneInlineEquivalence:
         assert standalone_cm["object_name"] == inline_cm["object_name"]
         assert standalone_cm["dts_id"] == inline_cm["dts_id"]
         assert standalone_cm["creation_name"] == inline_cm["creation_name"]
-        assert standalone_cm["properties"] == inline_cm["properties"]
+        # Standalone parse redacts at the parser layer; normalize the inline
+        # extractor output the same way before comparing equivalence.
+        inline_props, _redact_count = redact({"properties": inline_cm["properties"]})
+        assert standalone_cm["properties"] == inline_props["properties"]
 
     @given(
         object_name=object_name_st,
@@ -808,4 +815,7 @@ class TestPropertyStandaloneInlineEquivalence:
         assert standalone_cm["object_name"] == inline_cm["object_name"]
         assert standalone_cm["dts_id"] == inline_cm["dts_id"]
         assert standalone_cm["creation_name"] == inline_cm["creation_name"]
-        assert standalone_cm["properties"] == inline_cm["properties"]
+        # Standalone parse redacts at the parser layer; normalize the inline
+        # extractor output the same way before comparing equivalence.
+        inline_props, _redact_count = redact({"properties": inline_cm["properties"]})
+        assert standalone_cm["properties"] == inline_props["properties"]
