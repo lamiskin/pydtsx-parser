@@ -42,6 +42,8 @@ jobs:
       - name: Build distributions
         run: uv build
       - name: Check artifact version matches tag
+        # Manual dry runs start from a branch, so there is no tag to compare.
+        if: github.event_name == 'release'
         run: |
           tag="${GITHUB_REF_NAME#v}"
           wheel=$(ls dist/*.whl)
