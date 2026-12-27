@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.11](https://github.com/lamiskin/pydtsx-parser/compare/v0.1.10...v0.1.11) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** require mcp&gt;=2.2.0 for the mcp extra ([694c284](https://github.com/lamiskin/pydtsx-parser/commit/694c28480487e9b6567526fa7c632ac8f3b34548))
+* **deps:** require mcp&gt;=2.2.0 for the mcp extra ([7398ff0](https://github.com/lamiskin/pydtsx-parser/commit/7398ff02bffcfbadae60546d01c4507f0d6cfb1e))
+
+
+### Documentation
+
+* correct release rules and fixture policy in CONTRIBUTING ([081e855](https://github.com/lamiskin/pydtsx-parser/commit/081e855ab3ece97638d76fe215f6339882809bce))
+
 ## [0.1.10](https://github.com/lamiskin/pydtsx-parser/compare/v0.1.9...v0.1.10) (2026-12-11)
 
 
