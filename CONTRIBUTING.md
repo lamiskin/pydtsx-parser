@@ -8,8 +8,10 @@ Thanks for your interest in improving `pydtsx-parser`.
 
 SSIS files are unusually leaky: they routinely embed internal server names, UNC
 paths, database schemas, domain usernames, and sometimes credentials. Everything
-in this repository — every test input, every example, every issue attachment —
-must be synthetic.
+you contribute — every test input, every example, every issue attachment — must
+be synthetic. The only exceptions already in the repository are the sanitised
+public samples in `tests/fixtures/real_world/`, whose README records their
+provenance.
 
 If you are debugging against a real package, reduce it to a minimal synthetic
 snippet that reproduces the behaviour before opening an issue or PR.
@@ -55,9 +57,14 @@ Release automation reads them, so the prefix determines the version bump:
 | `fix:` | patch release |
 | `feat:` | minor release |
 | `feat!:` or `BREAKING CHANGE:` | major release |
-| `docs:`, `ci:`, `test:`, `chore:`, `refactor:` | no release |
+| `deps:`, `docs:`, `perf:`, `revert:` | patch release |
+| `ci:`, `test:`, `chore:`, `refactor:`, `style:`, `build:` | no release |
 
 Example: `feat: extract Lookup transformation cache settings`
+
+Dependency updates that only touch `uv.lock` use `chore:`, because the lock file
+is not part of the published package. Use `fix(deps):` when you change a runtime
+constraint in `pyproject.toml`, since that does reach users.
 
 ## Releases are automated
 
@@ -73,22 +80,14 @@ that environment gate is approved and the publish job succeeds. No manual
 package upload is needed. Pre-releases publish to TestPyPI through the
 `testpypi` environment.
 
-### Bootstrapping the first release (maintainers)
+### Dry run (maintainers)
 
-release-please treats `.release-please-manifest.json` as the last *released*
-version, so it will only ever propose versions **after** it. The version
-currently recorded there has to be tagged and released by hand once, or it never
-reaches PyPI:
-
-```bash
-git tag -a v1.0.0 -m "pydtsx-parser 1.0.0" && git push origin v1.0.0
-gh release create v1.0.0 --notes-from-tag
-```
-
-Before that, dry-run the whole pipeline without touching real PyPI: run the
-**Publish** workflow manually (`workflow_dispatch`) with target `testpypi`. It
-builds, validates the metadata, smoke-tests the wheel, and publishes to TestPyPI
-only — the PyPI job is unreachable from that trigger.
+To test the pipeline without touching real PyPI, run the **Publish** workflow
+manually (`workflow_dispatch`) with target `testpypi`. It builds, validates the
+metadata, smoke-tests the wheel, and publishes to TestPyPI once the `testpypi`
+environment is approved. The PyPI job is unreachable from that trigger. An index
+never accepts the same version twice, so the upload fails if that version is
+already on TestPyPI.
 
 ## Adding a new extractor
 
