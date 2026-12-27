@@ -29,7 +29,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-mcp = ["mcp>=2.0.0"]
+mcp = ["mcp>=2.2.0"]
 
 [project.scripts]
 pydtsx-parser = "pydtsx_parser.cli:main"

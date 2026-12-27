@@ -1346,7 +1346,7 @@ docs = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0.0" }]
+requires-dist = [{ name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.2.0" }]
 provides-extras = ["mcp"]
 
 [package.metadata.requires-dev]
